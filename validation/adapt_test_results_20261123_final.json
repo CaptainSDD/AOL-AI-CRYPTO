@@ -1,0 +1,126 @@
+{
+  "tests_run": 26,
+  "failures": 0,
+  "errors": 0,
+  "elapsed_seconds": 18.730403000023216,
+  "sources_checked": 28,
+  "all_selected_sources_unchanged": true,
+  "source_checks": [
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\FORECAST_DECISION_LABEL_DIAGNOSTICS.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\ARCHIVED_FEATURE_CONTRIBUTIONS.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\PREDICTIVE_METRICS.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\COVERAGE.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\ALL_40_BOOK_SCENARIO_METRICS.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\FINAL_SCIENTIFIC_VERDICT.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\TRADE_ACCOUNTING_SUMMARY.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\BLOCK_BOOTSTRAP_UNCERTAINTY.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_4_h01a_design_20261118\\H01A_AMENDED_PROTOCOL.md",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\S4_6_H01A_FINAL_REPORT.md",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\S4_7_DIAGNOSTIC_REPORT.md",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_primary.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_rm.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_trend.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_risk_only.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_buy_hold.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_cash.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_fixed.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_mean_training.csv",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v0_audited_models_summary.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v0_audited_models_development.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v1_audited_models_summary.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v2_audited_development.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v3_audited_retrospective_development.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v4_v5_corrected_summary.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v4_v5_corrected_replay.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v6_audited_data_readiness.json",
+      "sha256_matches": true
+    },
+    {
+      "source": "D:\\AOL AI\\data\\canonical\\v7_audited_development.json",
+      "sha256_matches": true
+    }
+  ],
+  "network_disabled_in_ui_tests": true,
+  "legacy_modules_imported": false,
+  "new_training": false,
+  "new_backtest": false
+}

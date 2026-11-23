@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "created_utc": "2026-11-19T10:53:34.077888+00:00",
+  "scope": "archived retrospective reference simulation; not actual historical forecasts or executable fills",
+  "files": [
+    {
+      "snapshot": "forecasts.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\FORECAST_DECISION_LABEL_DIAGNOSTICS.csv",
+      "bytes": 28620,
+      "sha256": "586a97ca74906e53736eacfe5fe247518b0e3c57dab9a5647ed56d6e9d9e27af",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "features.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\ARCHIVED_FEATURE_CONTRIBUTIONS.csv",
+      "bytes": 27963,
+      "sha256": "a62b9c65fc5d5ea3d39eb5db5a9bf5519878d7d03e855f0f66df366b3afafb20",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "predictive_metrics.json",
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\PREDICTIVE_METRICS.json",
+      "bytes": 2219,
+      "sha256": "b2ca5221dfdf2e17e1b81944629b1c738bf1695752e4ceb7958027549c38f34c",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "coverage.json",
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\COVERAGE.json",
+      "bytes": 342,
+      "sha256": "f2607904582820306e258fb1054bef9a31e1f0bb7e31f5490a4b591ed21bc793",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "strategy_metrics.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\ALL_40_BOOK_SCENARIO_METRICS.csv",
+      "bytes": 16203,
+      "sha256": "c8b06701e6c679f9efdacaeab26cb037b886487c1000ef8fc0c0f812cc93a3bb",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "verdict.json",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\FINAL_SCIENTIFIC_VERDICT.json",
+      "bytes": 1803,
+      "sha256": "7341569b58b0687a9fa3dbeadc2194ecb2ebaab4c2f3d33cb6593a5a6c3504a1",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "trade_accounting.json",
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\TRADE_ACCOUNTING_SUMMARY.json",
+      "bytes": 804,
+      "sha256": "78d840ab083dd9d1d6675030892f35b866fd6755b296836d931912de23684526",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "uncertainty.json",
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\BLOCK_BOOTSTRAP_UNCERTAINTY.json",
+      "bytes": 4580,
+      "sha256": "08749f21492b3ae16c3ca96b9d9d2e360574f110bd35970c8017ba6092ca44dc",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "H01A_AMENDED_PROTOCOL.md",
+      "source": "D:\\AOL AI\\data\\research\\s4_4_h01a_design_20261118\\H01A_AMENDED_PROTOCOL.md",
+      "bytes": 11193,
+      "sha256": "91bc70a9a46a6dc3e8f4f1fabd8bbc779648c80854371a8014e13bbad3110eff",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "H01A_REPORT.md",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\S4_6_H01A_FINAL_REPORT.md",
+      "bytes": 12759,
+      "sha256": "939a23e78d345ae591c6b2b5a1304e3b666906e5c4e7998e1fc25a826a7f6bd0",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "S47_REPORT.md",
+      "source": "D:\\AOL AI\\data\\research\\s4_7_h01a_postmortem_20261119\\S4_7_DIAGNOSTIC_REPORT.md",
+      "bytes": 14060,
+      "sha256": "3bfcb6a98ec95f33746afa84a2edb3bdbec5a0ce96dac3103a46d04dd6c5ad53",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_primary.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_primary.csv",
+      "bytes": 2175633,
+      "sha256": "5b788ea6bae1e1b0fcb92808098ef349104a085200dd09ccab7dbb05f0f382ca",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_rm.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_rm.csv",
+      "bytes": 2340566,
+      "sha256": "7d22e48015a5574ef49beb5d34296cf48a7aabb57a091e453373b7f3b19c0ed3",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_trend.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_trend.csv",
+      "bytes": 2131810,
+      "sha256": "baadb80ec4aa9fee15b7c984f015714a3e18e94036d8013abc499e57e2112763",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_risk_only.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_risk_only.csv",
+      "bytes": 2336508,
+      "sha256": "227e8cf7d26f55ea114a41fc146db4d26ace99f2518474e6483b4456ea3d67dc",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_buy_hold.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_buy_hold.csv",
+      "bytes": 1871104,
+      "sha256": "5a7272d43d39072658ff10f8622f8dd8dca7d450a3370ec13d79f8adca6c9f49",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_cash.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_cash.csv",
+      "bytes": 1491444,
+      "sha256": "cd09d64f4b4d8b1a01bb49c24b2e36a46a309baea05ef9b1307bad0a0e067a54",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_fixed.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_fixed.csv",
+      "bytes": 2322972,
+      "sha256": "3cd714f57133152f671cad0fd4be857a08d10280d6fa10707b13be540426c2ac",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "equity_mean_training.csv",
+      "source": "D:\\AOL AI\\data\\research\\s4_6_h01a_retrospective_20261118\\analysis_final\\equity_conservative40_mean_training.csv",
+      "bytes": 2169202,
+      "sha256": "dcb9aace0127edd0d917fe98fd2365b3ee9171a063867e8966e37c6da7ec9ad9",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v0_audited_models_summary.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v0_audited_models_summary.json",
+      "bytes": 5829,
+      "sha256": "1c487a049adc55df1f904e530276562cbdd09b8303a7c4bea073c2460e968e51",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v0_audited_models_development.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v0_audited_models_development.json",
+      "bytes": 115092,
+      "sha256": "3dc1d67a6c3375feeed6437c98d55d039489da025e7e0a65783f7d15cd4b3581",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v1_audited_models_summary.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v1_audited_models_summary.json",
+      "bytes": 22743,
+      "sha256": "c3a2e37216a946f2c1bbf039977002e18aee5cdace8c232fbe838a40b205ccfb",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v2_audited_development.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v2_audited_development.json",
+      "bytes": 69989,
+      "sha256": "f6767987f836ccdbb8daabc8fd54bde3a5e1b530e067c071d16a3f22c1de0be5",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v3_audited_retrospective_development.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v3_audited_retrospective_development.json",
+      "bytes": 78168,
+      "sha256": "fb8f66bc3860dcfa138b0d20e56a462383f7f547d6089d6cd86e61d48145df9b",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v4_v5_corrected_summary.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v4_v5_corrected_summary.json",
+      "bytes": 8542,
+      "sha256": "30038bf27675a4583e9a828fd6928cfb3b8796f8509a22bf67400d61489aad22",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v4_v5_corrected_replay.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v4_v5_corrected_replay.json",
+      "bytes": 20872,
+      "sha256": "a1085db478519c3c4631905b375cddb52235f071ba797efbdbc751aab48f2215",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v6_audited_data_readiness.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v6_audited_data_readiness.json",
+      "bytes": 90428,
+      "sha256": "bf1dca4594abc9a64d0d2f56d44767b33d2e9e87348ce25ea3a0272fb70f1c53",
+      "source_unchanged": true
+    },
+    {
+      "snapshot": "v7_audited_development.json",
+      "source": "D:\\AOL AI\\data\\canonical\\v7_audited_development.json",
+      "bytes": 21357,
+      "sha256": "2156715ab656959e63c459604b761865d0e23ddfbc18845babdfb594f832e356",
+      "source_unchanged": true
+    }
+  ],
+  "collector_accessed": false,
+  "legacy_modules_imported": false,
+  "new_model_or_backtest": false
+}

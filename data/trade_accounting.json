@@ -1,0 +1,20 @@
+{
+  "same_quantity_decomposition": {
+    "reference_gross_PnL_same_recorded_quantity_USDT": 0.6688714002077429,
+    "total_fee_USDT": 79.26045377206356,
+    "modeled_adversity_USDT": 79.5782910912724,
+    "accounting_cost_USDT": 158.83874486333596,
+    "net_PnL_USDT": -158.16987346310998
+  },
+  "counterfactual_no_cost_strategy": "NOT_COMPUTED_NOT_AUTHORIZED",
+  "gross_to_net_win_flips": 4,
+  "concentration": {
+    "best1_USDT": 124.21806882087003,
+    "best5_USDT": 397.91129065900714,
+    "worst1_USDT": -82.48360186078753,
+    "worst5_USDT": -327.25150678482714,
+    "best5_share_all_positive_PnL": 0.5040979479893111,
+    "worst5_share_all_negative_PnL": 0.3453757927163146,
+    "extreme_trade_note": "attribution of observed PnL only; not performance with trades deleted"
+  }
+}

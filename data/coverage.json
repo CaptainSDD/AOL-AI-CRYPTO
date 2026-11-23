@@ -1,0 +1,11 @@
+{
+  "grid": 92,
+  "eligible_archived_forecast_label_pairs": 91,
+  "completed_original_primary_trades": 63,
+  "original_LONG": 63,
+  "original_WAIT": 28,
+  "administrative_closeout": 1,
+  "administrative_forecast": null,
+  "administrative_label": "UNRESOLVED_OUTSIDE_SOURCE",
+  "historical_contemporaneous_production_proven": false
+}
