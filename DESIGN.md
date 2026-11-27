@@ -1,3 +1,2 @@
-# Visual contract
-
-Operate/read mode. Financial research dashboard pinned by the brief: dark navy ground #0B1220, raised surface #111E31, text #E8EFF8, muted #AFC0D4, teal #41D6C3, blue #64A8FF. Negative results #FF8C94. Sidebar navigation and compact KPI strip precede a wide prediction chart. Raw features and archived contributions sit beside each other. No decorative imagery, animation, live-status styling, profit claims, or confidence percentages. Plotly tooltips, accessible labels, visible chart titles and real data carry the presentation. Use Streamlit's bundled sans-serif typography without external font requests. Empty/missing values are N/A, not synthetic zero.
+# Quantara design
+The terminal uses midnight navy surfaces and restrained borders, Manrope for labels and JetBrains Mono for measured values. Emerald marks gains and active states, rose marks declines and amber marks experimental or degraded states. The candlestick chart occupies the primary workspace beside market context and the model monitor. Desktop navigation collapses to icons. A mobile drawer replaces it at narrow widths. User data states remain readable without relying on color alone.

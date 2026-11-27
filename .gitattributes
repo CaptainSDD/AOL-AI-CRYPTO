@@ -1,3 +1,0 @@
-# Frozen evidence must retain exact bytes across checkout on every platform.
-/data/** -text
-/validation/** -text
