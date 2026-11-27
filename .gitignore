@@ -1,0 +1,19 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Raw download cache (can be re-fetched via NB01; processed datasets are tracked)
+data/raw/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

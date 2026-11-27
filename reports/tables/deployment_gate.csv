@@ -1,0 +1,6 @@
+rule,passed,ai_value,baseline_value
+Beats Cash / No-Trade (Net Return > 0 & Sharpe > 0),False,"Ret=0.00%, Sharpe=0.00","Ret=0.00%, Sharpe=0.00"
+Beats EMA Crossover (Sharpe & Net Return),True,"Ret=0.00%, Sharpe=0.00","Ret=-40.61%, Sharpe=-8.44"
+Risk-Adjusted Superiority vs Buy-and-Hold (Sharpe or Lower Drawdown w/ >= Return),True,"Sharpe=0.00, MDD=-0.00%","Sharpe=-2.55, MDD=-36.15%"
+Drawdown Within Cap (|MDD| <= 25%),True,-0.00%,<= -25%
+Predictive Discrimination Above Random (AUC > 0.50),True,0.5287,> 0.5000

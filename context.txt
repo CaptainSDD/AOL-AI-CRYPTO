@@ -1,0 +1,153 @@
+Aku ingin membuat AI sederhana namun memiliki hasil yang bagus untuk AI prediction untuk BTC. 
+aku ingin kamu buat predictnya sesuai timestamp 5m 15m 1jam dst. 
+
+2. Arsitektur sistem final
+Berikut arsitektur yang akan kita bangun.
+Market Data Collection
+REST API untuk mendapatkan data secara realtime + WebSocketOHLCV, trades, volume, order flow
+
+Data Engineering
+Data cleaning, validation, storage, timestamps
+
+Feature Engineering
+Momentum, trend, volatility, volume, market regime
+
+Machine Learning Engine
+Logistic Regression, LightGBM, XGBoostExpected return + uncertainty estimation
+
+Trading Decision Engine
+Cost-aware Long / Exit / Wait
+
+Risk Management Engine
+Position sizing, exposure, drawdown, execution constraints
+
+Backtesting + Paper Trading
+
+Automated Learning Pipeline
+New data → Retraining → Validation → Shadow testing → Model promotion
+
+
+3. Metode machine learning yang digunakan
+Kita tidak akan langsung memilih deep learning.
+
+Aku merekomendasikan eksperimen bertahap:
+Model	Fungsi
+Logistic Regression	Baseline klasifikasi
+Linear Regression / Ridge	Baseline return forecasting
+LightGBM	Kandidat utama untuk tabular features
+XGBoost	Pembanding LightGBM
+LSTM / GRU	Eksperimen temporal
+Transformer	Eksperimen lanjutan
+
+Model utama sementara: LightGBM Regression.
+
+Mengapa regression?
+
+Karena kita ingin memperkirakan return yang mungkin dihasilkan, bukan hanya memprediksi arah pergerakan.
+
+4. Feature engineering
+Kita akan memulai dengan sekitar 20–35 fitur.
+Kategori	Fitur
+Momentum	Return 15m, 1h, 4h, 24h
+Trend	EMA20, EMA50, slope
+Volatility	ATR, realized volatility
+Volume	Volume change, volume z-score
+Market flow	Taker buy ratio, trade count
+Market regime	Trend regime, volatility regime
+Temporal	Jam UTC, hari
+
+Kita juga melakukan ablation study untuk membuktikan apakah penambahan fitur benar-benar memperbaiki model.
+
+Jangan memasukkan indikator sebanyak mungkin hanya karena tersedia.
+5. Strategi pengambilan keputusan
+Model tidak boleh langsung menghasilkan transaksi berdasarkan prediksi positif.
+
+Alurnya:
+Market Data
+    |
+    v
+ML Prediction
+    |
+    v
+Expected Return
+    |
+    v
+Trading Cost Calculation
+    |
+    v
+Risk Evaluation
+    |
+    v
+Trading Decision
+
+
+Contoh:
+BTC/USDT
+Ilustrasi
+
+Predicted return+0,45%
+
+Estimated costs0,20%
+
+
+
+Expected net return
++0,25%
+
+Masih perlu dikurangi ketidakpastian, risiko eksekusi, dan safety margin. Bukan sinyal trading aktual.
+
+Tiga kemungkinan keputusan:
+- LONG: peluang memenuhi kriteria trading.
+- EXIT: keluar atau mengurangi posisi yang sedang dimiliki.
+- WAIT: tidak melakukan transaksi.
+Tidak melakukan transaksi juga merupakan keputusan yang valid.
+6. Automated retraining
+Kita tetap akan membuat AI yang belajar dari data terbaru.
+
+Namun mekanismenya:
+Proses	Frekuensi awal
+Data collection	Real-time
+Feature update	Setiap candle selesai
+Prediction	Setiap candle 15 menit
+Label evaluation	Setelah horizon selesai
+Model retraining	Kandidat harian/mingguan
+Model validation	Setiap training
+Model promotion	Hanya setelah lolos evaluasi
+
+Kita akan menguji beberapa strategi:
+1. Rolling window 3 bulan.
+2. Rolling window 6 bulan.
+3. Rolling window 12 bulan.
+4. Rolling window 24 bulan.
+Kemudian membandingkan retraining harian dengan mingguan.
+
+Model baru harus mengalahkan model lama melalui pengujian out-of-sample dan shadow evaluation sebelum menggantikannya.
+7. Evaluasi dan backtesting
+Ini bagian yang paling penting.
+
+Kita tidak boleh menggunakan random train-test split.
+
+Gunakan:
+- Chronological split.
+- Walk-forward validation.
+- Purging untuk label yang saling tumpang-tindih.
+- Final untouched test set.
+- Simulasi fee, spread, slippage, dan latency.
+Metric yang wajib:
+Metric	Tujuan
+Net Return	Keuntungan setelah biaya
+CAGR	Pertumbuhan tahunan
+Sharpe Ratio	Risk-adjusted return
+Sortino Ratio	Risk-adjusted downside
+Maximum Drawdown	Kerugian maksimum dari puncak
+Win Rate	Persentase transaksi untung
+Profit Factor	Gross profit / gross loss
+Turnover	Intensitas transaksi
+AUC	Kualitas klasifikasi jika digunakan
+Calibration	Keandalan probabilitas
+
+Model wajib dibandingkan dengan strategi sederhana seperti buy-and-hold, cash/no-trade, dan EMA crossover.
+
+Kalau model AI tidak mampu mengungguli baseline setelah biaya transaksi, kita tidak menggunakannya.
+
+cuma buat notebook dll nya tolong kerjakan without any mistake!!!

@@ -1,0 +1,71 @@
+# BTC/USDT AI Prediction & Cost-Aware Trading Configuration
+symbol: "BTCUSDT"
+timeframes:
+  - "5m"
+  - "15m"
+  - "1h"
+  - "4h"
+primary_timeframe: "15m"
+primary_horizon_bars: 4  # 4 x 15m = 1 hour forward horizon (overlapping labels require purging)
+random_seed: 42
+
+history_months:
+  5m: 6
+  15m: 30
+  1h: 30
+  4h: 30
+
+paths:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  models_dir: "models"
+  registry_dir: "models/registry"
+  figures_dir: "reports/figures"
+  tables_dir: "reports/tables"
+
+splits:
+  untouched_test_days: 90
+  n_walk_forward_folds: 5
+  embargo_bars: 4
+  min_train_frac: 0.40
+
+costs:
+  fee_bps_per_side: 10.0          # 0.10% maker/taker spot fee per side (0.20% round-trip)
+  spread_bps_per_side: 2.0        # Half-spread per side
+  base_slippage_bps_per_side: 3.0 # Base market impact slippage per side
+  vol_slippage_multiplier: 0.15   # Scales with local ATR%
+  latency_bars: 1                 # Decision at close[t], executed at open[t + 1]
+  latency_bps: 1.5                # Expected adverse drift during execution latency per side
+
+decision:
+  uncertainty_k: 0.5              # Penalty multiplier on predictive uncertainty (sigma)
+  safety_margin_bps: 5.0          # Additional safety margin in bps
+  entry_edge_bps: 0.0             # Minimum risk-adjusted edge required to enter LONG
+  exit_return_bps: -5.0           # Predicted return threshold below which LONG exits
+  exit_buffer_bps: 2.0            # Negative risk-adjusted edge threshold for EXIT
+  min_prob_long: 0.52             # Minimum calibrated P(r > 0) required for LONG
+  min_hold_bars: 2                # Minimum holding bars before model-driven exit (risk exits ignore)
+
+risk:
+  initial_capital: 10000.0
+  max_position_pct: 1.0
+  target_annual_vol: 0.35
+  soft_drawdown_pct: 0.10
+  hard_drawdown_pct: 0.20
+  cooldown_bars_after_exit: 1
+  max_daily_trades: 12
+  stop_loss_pct: 0.025
+  take_profit_pct: 0.05
+
+retraining:
+  rolling_windows_months:
+    - 3
+    - 6
+    - 12
+    - 24
+  cadences:
+    - "daily"
+    - "weekly"
+  eval_days: 60
+  shadow_window_days: 7
+  min_sharpe_improvement: 0.05
