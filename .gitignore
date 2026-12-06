@@ -1,0 +1,10 @@
+node_modules/
+.vendor/
+dist/
+runtime/
+__pycache__/
+.env
+npm-cache/
+.impeccable/
+IMPLEMENTATION_REPORT.md
+QUANTARA_V2_IMPLEMENTATION_REPORT.md

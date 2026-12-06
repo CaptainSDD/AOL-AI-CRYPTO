@@ -1,0 +1,2 @@
+# Quantara design
+The terminal uses midnight navy surfaces and restrained borders, Manrope for labels and JetBrains Mono for measured values. Emerald marks gains and active states, rose marks declines and amber marks experimental or degraded states. The candlestick chart occupies the primary workspace beside market context and the model monitor. Desktop navigation collapses to icons. A mobile drawer replaces it at narrow widths. User data states remain readable without relying on color alone.
