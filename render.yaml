@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: quantara
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: quantara
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: QUANTARA_ALLOWED_HOSTS
+        value: "*.onrender.com"
