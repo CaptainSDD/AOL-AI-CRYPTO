@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import math
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -36,7 +37,8 @@ async def lifespan(app):
         app.state.market.db.close()
 
 app=FastAPI(title="Quantara",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
-app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
+extra_hosts=[h.strip() for h in os.environ.get("QUANTARA_ALLOWED_HOSTS","").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver",*extra_hosts])
 
 def stress(sigma,hours,bps,budget,cap):
     if not all(math.isfinite(x) for x in (sigma,hours,bps,budget,cap)) or not (sigma>=0 and hours>0 and 0<=bps<10000 and 0<budget<=1 and 0<cap<=1):
