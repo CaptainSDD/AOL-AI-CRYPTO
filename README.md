@@ -41,3 +41,10 @@ python -B -m unittest discover -s tests
 ```
 
 The server exposes only the product API and the built frontend. Application runtime files and training data are outside the static root.
+
+## Documentation
+
+- [PRODUCT.md](PRODUCT.md) — product overview and feature specifications
+- [DESIGN.md](DESIGN.md) — architecture and design notes
+- [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) — implementation summary and details
+
