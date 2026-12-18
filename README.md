@@ -44,7 +44,7 @@ The server exposes only the product API and the built frontend. Application runt
 
 ## Documentation
 
-- [PRODUCT.md](PRODUCT.md) — product overview and feature specifications
-- [DESIGN.md](DESIGN.md) — architecture and design notes
-- [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) — implementation summary and details
+- [PRODUCT.md](PRODUCT.md): product overview and feature specifications
+- [DESIGN.md](DESIGN.md): architecture and design notes
+- [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md): implementation summary and details
 
