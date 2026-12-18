@@ -28,6 +28,7 @@ class ModelAdapter:
     horizon: str="7 days"
 
     def inputs(self, rows, t):
+        """Build causal feature vector from contiguous completed hourly bars before timestamp t."""
         bars=[r for r in rows if t-self.lookback*H<=r["t"]<t]
         if len(bars)!=self.lookback or any(r["t"]!=t-(self.lookback-i)*H for i,r in enumerate(bars)):
             raise ValueError("Completed hourly history has gaps or is too short.")
@@ -45,6 +46,7 @@ class ModelAdapter:
         return np.array([math.log(closes[-1]/closes[-x]) for x in (8,29,91)]+[np.std(returns[-7:],ddof=1)/den])
 
     def predict(self, x, cp):
+        """Score a feature vector using a validated numeric checkpoint and return the signal payload."""
         mean,scale,beta=(np.asarray(cp[k],dtype=float) for k in ("mean","scale","beta"))
         if any(a.shape!=x.shape or not np.isfinite(a).all() for a in (mean,scale,beta)) or (scale<=0).any() or not math.isfinite(cp["intercept"]):
             raise ValueError("Invalid numeric checkpoint.")
@@ -67,9 +69,11 @@ MODELS={
 }
 
 def latest_signal(clock):
+    """Return the most recent 8-day grid timestamp (ms) before clock."""
     return ANCHOR+((clock-5000-ANCHOR)//(8*D))*8*D
 
 def cutoff(signal):
+    """Return the eligible monthly training cutoff timestamp (UTC ms) for a signal slot."""
     d=datetime.fromtimestamp(signal/1000,timezone.utc)
     first=d.replace(day=1,hour=0,minute=0,second=0,microsecond=0)
     out=int(first.timestamp()*1000)
@@ -78,6 +82,7 @@ def cutoff(signal):
     return out
 
 def fit_all(rows, cut):
+    """Fit Ridge, Logistic, and HAR checkpoints from 3 years of mature hourly samples up to cut."""
     by_time={r["t"]:r for r in rows}
     x={m:[] for m in ("ridge","logistic","har")}
     y={m:[] for m in x}
@@ -125,6 +130,8 @@ def fit_all(rows, cut):
     return result
 
 class Models:
+    """Manages product checkpoint refreshes and cached model predictions."""
+
     def __init__(self,market):
         self.market=market
         self.task=None
@@ -133,6 +140,7 @@ class Models:
         self.path=RUNTIME/"product-checkpoints.json"
 
     async def refresh(self):
+        """Fetch hourly history, fit checkpoints in a background thread, and atomically save them."""
         self.status="loading"
         try:
             cut=cutoff(latest_signal(now()))
@@ -164,6 +172,7 @@ class Models:
             self.status="unavailable"
 
     async def prediction(self,model):
+        """Compute or return the cached prediction for a model at the current 8-day signal slot."""
         adapter=MODELS[model]
         signal=latest_signal(now())
         base=dict(id=model,name=adapter.name,version=adapter.version,horizon=adapter.horizon,
