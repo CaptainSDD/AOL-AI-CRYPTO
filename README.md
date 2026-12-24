@@ -1,4 +1,10 @@
 # Quantara
+<div align="center">
+  <img src="frontend/assets/quantara-logo.png" alt="Quantara Logo" width="180">
+
+  <h1>Quantara</h1>
+  <p>BTC/USDT Intelligence Workspace</p>
+</div>
 
 Quantara is a local BTC/USDT intelligence workspace. The overview shows public spot quotes and interactive candles. The other tabs cover model predictions, market context, position stress sizing, a manual virtual portfolio and historical performance.
 
