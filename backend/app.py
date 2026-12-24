@@ -31,6 +31,13 @@ async def lifespan(app):
 app=FastAPI(title="Quantara",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
 
+@app.middleware("http")
+async def no_stale_html(request:Request,call_next):
+    response=await call_next(request)
+    if request.url.path in ("/","/index.html") or "text/html" in response.headers.get("content-type",""):
+        response.headers["Cache-Control"]="no-store, must-revalidate"
+    return response
+
 def stress(sigma,hours,bps,budget,cap):
     if not all(math.isfinite(x) for x in (sigma,hours,bps,budget,cap)) or not (sigma>=0 and hours>0 and 0<=bps<10000 and 0<budget<=1 and 0<cap<=1):
         raise ValueError("Invalid risk inputs")

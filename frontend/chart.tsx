@@ -4,13 +4,13 @@ export type Bar={t:number;open:number;high:number;low:number;close:number;volume
 export type Point={t:number;value:number};
 type Line={data:Point[];color:string;scale?:string};
 const time=(t:number)=>Math.floor(t/1000) as UTCTimestamp;
-export function Chart({bars,lines,ema=false,volume=false,height=400}:{bars?:Bar[];lines?:Line[];ema?:boolean;volume?:boolean;height?:number}){
+export function Chart({bars,lines,ema=false,volume=false,height=400,surface='#101925',gridColor='#1d2a3a',textColor='#9aaec6'}:{bars?:Bar[];lines?:Line[];ema?:boolean;volume?:boolean;height?:number;surface?:string;gridColor?:string;textColor?:string}){
   const host=useRef<HTMLDivElement>(null), chart=useRef<IChartApi|null>(null);
   const old=useRef<ReturnType<IChartApi['addSeries']>[]>([]);
   const initialized=useRef(false);
   useEffect(()=>{
     if(!host.current)return;
-    const instance=createChart(host.current,{autoSize:true,height,layout:{background:{type:ColorType.Solid,color:'#101925'},textColor:'#9aaec6',fontFamily:'JetBrains Mono Variable'},grid:{vertLines:{color:'#1d2a3a'},horzLines:{color:'#1d2a3a'}},timeScale:{borderColor:'#26364a',timeVisible:true},rightPriceScale:{borderColor:'#26364a'}});
+    const instance=createChart(host.current,{autoSize:true,height,layout:{background:{type:ColorType.Solid,color:surface},textColor,fontFamily:'JetBrains Mono Variable'},grid:{vertLines:{color:gridColor},horzLines:{color:gridColor}},timeScale:{borderColor:'#26364a',timeVisible:true},rightPriceScale:{borderColor:'#26364a'}});
     chart.current=instance;old.current=[];initialized.current=false;
     let width=host.current.clientWidth;
     const resize=new ResizeObserver(([entry])=>{
@@ -19,7 +19,7 @@ export function Chart({bars,lines,ema=false,volume=false,height=400}:{bars?:Bar[
     });
     resize.observe(host.current);
     return ()=>{resize.disconnect();instance.remove();chart.current=null;};
-  },[height]);
+  },[height,surface,gridColor,textColor]);
   useEffect(()=>{
     const c=chart.current;if(!c)return;
     const prior=c.timeScale().getVisibleLogicalRange();

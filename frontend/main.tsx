@@ -1,14 +1,17 @@
-import React,{useEffect,useMemo,useState,type ReactNode} from 'react';
+import React,{Component,useEffect,useMemo,useState,type ErrorInfo,type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Activity,ArrowDownRight,ArrowUpRight,ChartCandlestick,ChevronLeft,Cpu,Gauge,LayoutGrid,Menu,Radio,RefreshCw,Settings,Shield,Wallet} from 'lucide-react';
+import {BrandMark} from './brand';
 import {Chart,type Bar,type Point} from './chart';
 import {useFeed,useStream} from './feeds';
 import {fill,portfolio,stress,type Book,type Side} from './finance';
 import '@fontsource-variable/manrope';
 import '@fontsource-variable/jetbrains-mono';
 import './style.css';
+import {LandingPage} from './landing';
 
 const pages=[['overview','Overview',LayoutGrid],['prediction','AI Prediction',Cpu],['intelligence','Market Intelligence',Activity],['risk','Risk Management',Shield],['simulator','Trading Simulator',Wallet],['performance','Model Performance',Gauge],['settings','Settings',Settings]] as const;
+const workspaceRoutes=new Set<string>(pages.map(p=>p[0]));
 const models={ridge:'Ridge Return',logistic:'Logistic Probability',har:'HAR Volatility',trend:'Deterministic Trend',oi:'Open Interest'};
 const frames=['15m','1h','4h','1d'];
 const fmt=(v?:number|null,d=2)=>v==null||!Number.isFinite(v)?'—':v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -23,10 +26,36 @@ type Conditions={status:string;sourceTime?:number;momentum?:Record<string,number
 type Forecast={name:string;id:string;version:string;horizon:string;signal:string;reason?:string;value?:number;featureNames?:string[];features?:number[];terms?:number[];intercept?:number;signalTime?:number;predictedAt?:number;cutoff?:number;trainingRows?:number;validation?:string;clipped?:boolean;target?:string};
 type Derivatives={funding:Envelope<Point[]>;interest:Envelope<Point[]>;current:Envelope<Point>};
 function local<T,>(key:string,initial:T){
- const [v,set]=useState<T>(()=>{try{return JSON.parse(localStorage.getItem(key)||'null')??initial;}catch{return initial;}});
+ const [v,set]=useState<T>(()=>{
+  try{
+   const parsed=JSON.parse(localStorage.getItem(key)||'null');
+   if(parsed==null)return initial;
+   if(typeof initial==='object'&&initial!==null&&!Array.isArray(initial)){
+    return typeof parsed==='object'&&!Array.isArray(parsed)?{...initial,...parsed}:initial;
+   }
+   return parsed;
+  }catch{return initial;}
+ });
  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(v));}catch{}},[key,v]);return [v,set] as const;
 }
-function Logo(){return <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true"><rect width="36" height="36" rx="8" fill="#4bdbb3"/><path d="M24 23a9 9 0 1 0-11 3m8-5 6 6M9 22l6-5 4 2 7-7" stroke="#092720" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+class AppErrorBoundary extends Component<{children:ReactNode},{message:string}>{
+ state={message:''};
+ static getDerivedStateFromError(error:Error){return {message:error?.message||'Unexpected render error.'};}
+ componentDidCatch(error:Error,info:ErrorInfo){console.error('Quantara UI error:',error,info);}
+ render(){
+  if(this.state.message){
+   return <div style={{minHeight:'100vh',display:'grid',placeItems:'center',padding:24,background:'#070d16',color:'#eff5fc'}}>
+    <div style={{maxWidth:460,padding:24,borderRadius:12,border:'1px solid #233349',background:'#0d1624',display:'grid',gap:12}}>
+     <h1 style={{fontSize:20}}>Quantara encountered a display error</h1>
+     <p style={{color:'#9fb3c9',margin:0}}>{this.state.message}</p>
+     <button type="button" className="primary" onClick={()=>location.reload()}>Reload page</button>
+    </div>
+   </div>;
+  }
+  return this.props.children;
+ }
+}
+function Logo(){return <BrandMark size={36}/>}
 function Panel({title,aside,children,extra=''}:{title:string;aside?:ReactNode;children:ReactNode;extra?:string}){return <section className={'panel '+extra}><div className="panel-title"><h2>{title}</h2>{aside}</div>{children}</section>}
 function Metric({label,value,detail,tone=''}:{label:string;value:ReactNode;detail?:string;tone?:string}){return <div className="metric"><span>{label}</span><strong className={tone}>{value}</strong>{detail&&<small>{detail}</small>}</div>}
 function Empty({text,loading=false,retry}:{text:string;loading?:boolean;retry?:()=>void}){return <div className="empty" role="status">{loading?<RefreshCw size={20} className="spin"/>:<Radio size={20}/>}<span>{text}</span>{retry&&<button onClick={retry}>Retry</button>}</div>}
@@ -56,12 +85,11 @@ function Simulator({price,fresh,prefs}:{price?:number;fresh:boolean;prefs:typeof
  return <><div className="split"><Panel title="Manual simulator" aside={<span className="tag amber">Virtual only</span>}><div className="pad forms"><Numeric label="Quantity (BTC)" value={qty} set={Q}/><Numeric label="Simulated fee per side (bps)" value={fee} set={F} max={500}/><div className="controls wide"><button className="primary" disabled={!fresh} onClick={()=>execute('BUY')}>Simulate buy</button><button disabled={!fresh||book.units===0} onClick={()=>execute('SELL')}>Simulate sell</button></div><p className="muted wide" role="status">{message||(fresh?'Public reference '+fmt(price)+' USDT per BTC.':'Waiting for a fresh reference price.')}</p><Numeric label="New starting balance (USDT)" value={initial} set={I} min={1}/><button className="align" onClick={()=>C(true)}>Reset portfolio</button>{confirm&&<div className="notice wide">Clear the virtual portfolio and its history?<button onClick={()=>C(false)}>Cancel</button><button onClick={()=>{try{setBook(portfolio(initial));C(false);M('Portfolio reset.');}catch(e){M((e as Error).message);}}}>Confirm reset</button></div>}</div></Panel><Panel title="Virtual portfolio" aside={<span className="tag">{fresh?'Market reference':'Stale or unavailable price'}</span>}><div className="stats pad"><Metric label="Equity · USDT" value={fmt(price?book.cash+price*book.units:book.units===0?book.cash:undefined)}/><Metric label="Cash · USDT" value={fmt(book.cash)}/><Metric label="Holdings · BTC" value={fmt(book.units,6)}/><Metric label="Realized PnL · USDT" value={fmt(book.realized)}/><Metric label="Unrealized PnL · USDT" value={fmt(price?price*book.units-book.basis:undefined)}/></div><Chart lines={[{data:points,color:'#4bdbb3'}]} height={235}/><p className="pad muted">Equity at simulated transaction times.</p></Panel></div><Panel title="Simulated transactions">{book.trades.length?<div className="scroll"><table><thead><tr><th>UTC time</th><th>Side</th><th>BTC</th><th>Reference USDT</th><th>Fee</th><th>Realized PnL</th></tr></thead><tbody>{[...book.trades].reverse().map((t,i)=><tr key={i}><td>{date(t.time)}</td><td>{t.side}</td><td>{fmt(t.qty,6)}</td><td>{fmt(t.price)}</td><td>{fmt(t.fee)}</td><td>{fmt(t.pnl)}</td></tr>)}</tbody></table></div>:<Empty text="Manually simulated transactions appear here."/>}</Panel></>;
 }
 function Performance(){return <><Panel title="Historical evaluation" aside={<span className="tag amber">Experimental</span>}><p className="pad muted">BTC/USDT · October 2024 through September 2026 · Historical results describe the evaluated models and benchmarks. Product checkpoints are trained separately.</p><div className="scroll"><table><thead><tr><th>Model</th><th>7-day target or rule</th><th>Historical result</th><th>Benchmark and interpretation</th></tr></thead><tbody><tr><td>Ridge Return</td><td>Gross log return</td><td>Pearson −0.072 · Direction 46.2%</td><td>Zero-return baseline had lower MSE. Simulated return −1.58%.</td></tr><tr><td>Logistic Probability</td><td>Trade exceeds 40 bps</td><td>AUC 0.546 · Brier 0.248</td><td>Training prevalence Brier 0.251. Improvement interval included zero. Simulated return −0.75%.</td></tr><tr><td>HAR Volatility</td><td>Realized variance</td><td>QLIKE −6.532</td><td>7-day persistence −6.455 · 30-day persistence −6.504. Adjusted intervals included zero.</td></tr><tr><td>Deterministic Trend</td><td>Positive 28-day momentum</td><td>Simulated return −0.45%</td><td>Rule-based comparator on the same calendar.</td></tr></tbody></table></div></Panel><Panel title="Reading the evidence"><div className="pad prose"><p><b>Pearson</b> measures linear return association. Directional accuracy counts predictions whose sign matched the outcome.</p><p><b>AUC</b> measures probability ranking. <b>Brier</b> measures mean squared probability error. <b>QLIKE</b> measures variance forecast loss.</p><p>Historical trading simulations apply a 40 bps round-trip assumption and a modeled 1% stress budget. HAR scores measure risk forecast quality. Robust profitable performance remains unestablished.</p></div></Panel></>}
-function App(){
- const [prefs,setPrefs]=local('quantara-settings-v1',defaults);
- const [page,P]=useState(location.hash.slice(1)||'overview'),[collapse,C]=local('quantara-sidebar-v1',false),[drawer,D]=useState(false);
+function WorkspaceApp({prefs,set,page}:{prefs:typeof defaults;set:<K extends keyof typeof defaults>(k:K,v:typeof defaults[K])=>void;page:string}){
+ const [collapse,C]=local('quantara-sidebar-v1',false),[drawer,D]=useState(false);
  const [ema,E]=useState(false),[volume,V]=useState(true),[tick,T]=useState(Date.now());
- useEffect(()=>{const route=()=>{P(location.hash.slice(1)||'overview');D(false);window.scrollTo(0,0);};window.addEventListener('hashchange',route);const timer=setInterval(()=>T(Date.now()),1000);return()=>{window.removeEventListener('hashchange',route);clearInterval(timer);};},[]);
- const set=<K extends keyof typeof defaults>(k:K,v:typeof defaults[K])=>setPrefs(s=>({...s,[k]:v}));
+ useEffect(()=>{D(false);window.scrollTo(0,0);},[page]);
+ useEffect(()=>{const timer=setInterval(()=>T(Date.now()),1000);return()=>clearInterval(timer);},[]);
  const quote=useFeed<Envelope<Quote>>('/api/quote',prefs.refresh*1000), candles=useFeed<Envelope<Bar[]>>('/api/candles?interval='+prefs.tf,30000);
  const conditions=useFeed<Conditions>('/api/conditions',60000),der=useFeed<Derivatives>('/api/derivatives',120000);
  const forecast=useFeed<Forecast>('/api/prediction?model='+prefs.model,30000),har=useFeed<Forecast>('/api/prediction?model=har',60000);
@@ -76,7 +104,7 @@ function App(){
  const descriptions:Record<string,string>={overview:'Price action, market conditions and experimental signals.',prediction:'Inspect model outputs and the inputs behind them.',intelligence:'Momentum, volatility and activity across the Bitcoin market.',risk:'Estimate position exposure under a defined stress scenario.',simulator:'Manage a local virtual BTC/USDT portfolio.',performance:'Review the historical evidence behind each model.',settings:'Preferences for this device.'};
  const panelStatus=(e?:Envelope<unknown>)=>der.error||e?.status==='stale'?'Stale snapshot':e?.data?'Public snapshot':'Unavailable';
  return <div className={'shell '+(collapse?'collapsed ':'')+(drawer?'drawer ':'')+(prefs.theme==='slate'?'slate':'')}>
-  <aside className="sidebar"><a href="#overview" className="brand"><Logo/><div><b>Quantara</b><small>Intelligence beyond price.</small></div></a>
+  <aside className="sidebar"><a href="#home" className="brand" title="Back to Quantara landing page"><Logo/><div><b>Quantara</b><small>Intelligence beyond price.</small></div></a>
    <nav aria-label="Workspace">{pages.map(([key,label,Icon])=><a key={key} href={'#'+key} aria-label={label} title={label} aria-current={page===key?'page':undefined}><Icon size={17}/><span>{label}</span></a>)}</nav>
    <div className="side-foot"><span><i/> Local workspace</span><button className="icon" aria-label={collapse?'Expand sidebar':'Collapse sidebar'} onClick={()=>C(!collapse)}><ChevronLeft size={17}/></button></div>
   </aside>{drawer&&<button className="scrim" onClick={()=>D(false)} aria-label="Close menu"/>}
@@ -88,7 +116,25 @@ function App(){
    <section className="panel market-strip" aria-label="Market statistics"><Metric label="Last price" value={fmt(price)+' USDT'} detail={status}/><Metric label="24h change" value={signed(q?.change)} tone={q?q.change>=0?'positive':'negative':''}/><Metric label="24h high" value={money(q?.high)}/><Metric label="24h low" value={money(q?.low)}/><Metric label="24h quote volume" value={q?prefs.currency==='BTC'?money(q.volume):fmt(q.volume/1e9,3)+'B USDT':'—'}/></section>
    <div className="market-grid"><Panel title="Bitcoin price" aside={<span className="tag">Binance spot</span>} extra="price-panel"><div className="toolbar"><div className="segments" aria-label="Candlestick timeframe">{frames.map(f=><button key={f} aria-pressed={prefs.tf===f} onClick={()=>set('tf',f)}>{f}</button>)}</div><div className="segments overlays"><button aria-pressed={ema} onClick={()=>E(!ema)}>EMA 20</button><button aria-pressed={volume} onClick={()=>V(!volume)}>Volume</button></div></div>{bars.length?<Chart key={prefs.tf} bars={bars} ema={ema} volume={volume} height={405}/>:<Empty loading={candles.loading} text={candles.loading?'Retrieving Bitcoin candles…':'The public candle feed is unavailable.'} retry={candles.loading?undefined:candles.refresh}/>}<div className="chart-note"><span>{candles.error||candles.value?.status==='stale'?'Stale candle snapshot':'Candles · UTC · USDT'}</span><span>REST retrieval {clock(candles.value?.receivedAt)}</span></div></Panel>
     <div className="stack"><Panel title="Market pulse" aside={<Activity size={17}/>}><div className="pad"><div className="regime">{market?.momentum?.['672']!=null?(market.momentum['672']>=0?<ArrowUpRight size={19}/>:<ArrowDownRight size={19}/>):<Activity size={17}/>} {market?.regime||'Conditions unavailable'}</div><p className="muted">{market?.momentum?'BTC is '+(market.momentum['672']>=0?'above':'below')+' its closing price 28 days ago.': 'A completed hourly history is required.'}{conditions.error||market?.status==='stale'?' Stale history.':''}</p><dl><div><dt>7d realized volatility</dt><dd>{pct(market?.vol7)}</dd></div><div><dt>Latest funding</dt><dd>{funding==null?'Unavailable':pct(funding,4)}</dd></div><div><dt>Open interest</dt><dd>{oi==null?'Unavailable':fmt(oi,0)}</dd></div></dl><a href="#intelligence">Market intelligence <ArrowUpRight size={13}/></a></div></Panel><Panel title="Model monitor" aside={<Cpu size={17}/>}><div className="pad"><span className="tag amber">Experimental</span><h3>{models[prefs.model as keyof typeof models]}</h3><Signal p={forecast.error?null:forecast.value} loading={forecast.loading}/><p className="muted">{forecast.value?.reason||'Seven-day reference horizon.'}</p><small>{date(forecast.value?.predictedAt)}</small><p><a href="#prediction">Open model workspace <ArrowUpRight size={13}/></a></p></div></Panel></div></div></>}
-   <footer><span>Quantara · AI-Powered Market Intelligence</span><span>BTC/USDT · Public data workspace</span></footer>
+   <footer><span>Quantara · Local BTC/USDT Market Workspace</span><span>BTC/USDT · Public data workspace</span></footer>
   </main></div></div>;
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+function Root(){
+ const [prefs,setPrefs]=local('quantara-settings-v1',defaults);
+ const [hash,setHash]=useState(()=>location.hash.slice(1));
+ useEffect(()=>{
+  const onHash=()=>{
+   const next=location.hash.slice(1);
+   setHash(next);
+   if(!next||next==='home')window.scrollTo(0,0);
+  };
+  window.addEventListener('hashchange',onHash);
+  return()=>window.removeEventListener('hashchange',onHash);
+ },[]);
+ const set=<K extends keyof typeof defaults>(k:K,v:typeof defaults[K])=>setPrefs(s=>({...s,[k]:v}));
+ if(workspaceRoutes.has(hash)){
+  return <WorkspaceApp prefs={prefs} set={set} page={hash}/>;
+ }
+ return <LandingPage/>;
+}
+createRoot(document.getElementById('root')!).render(<AppErrorBoundary><Root/></AppErrorBoundary>);
