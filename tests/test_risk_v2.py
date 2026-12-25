@@ -135,14 +135,17 @@ class RiskV2(unittest.IsolatedAsyncioTestCase):
         a,b=await asyncio.gather(self.risk.predictions(),self.risk.predictions())
         self.assertEqual(a,b)
         self.assertTrue(all(r["eligible"] for r in a["records"]))
+        self.assertEqual(self.risk.registry.journal()["forecasts"],dict(scored=0,waiting=1,late=0,missing=0))
         self.clock=T+26*m.H+5000
         self.feed.missing=True
         await self.risk.reconcile()
         self.assertEqual(self.risk.registry.journal()["missing"],4)
+        self.assertEqual(self.risk.registry.journal()["forecasts"],dict(scored=0,waiting=0,late=0,missing=1))
         self.feed.missing=False
         await self.risk.reconcile()
         j=self.risk.registry.journal()
         self.assertEqual(j["matured"],4)
+        self.assertEqual(j["forecasts"],dict(scored=1,waiting=0,late=0,missing=0))
         self.assertEqual(j["metrics"]["M1"]["n"],1)
         self.assertAlmostEqual(j["records"][0]["actual"],m.target(self.rows,T))
         self.risk.registry.outcome(T,"ready",1.,self.clock)
@@ -157,6 +160,100 @@ class RiskV2(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(forecasts["records"]),4)
         self.assertFalse(any(r["eligible"] for r in forecasts["records"]))
         self.assertEqual(self.risk.registry.journal()["excluded"],4)
+        self.assertEqual(self.risk.registry.journal()["forecasts"],dict(scored=0,waiting=0,late=1,missing=0))
+
+    async def test_next_month_model_waits_for_its_first_slot(self):
+        """October's model keeps serving 31 October while November's, trained on 1 November, waits for 2 November."""
+        first=stamp("2024-11-01T00:00:00Z")
+        serving=T+(first-T)//(2*m.D)*2*m.D
+        opens=serving+2*m.D
+        self.assertEqual((m.cutoff(serving),m.cutoff(opens)),(C,first))
+        chunk=1000*m.H
+        self.feed.rows=candles((m.window(first)-721*m.H)//chunk*chunk,opens+27*m.H)
+        self.risk.registry.activate(self.cp,T+9000)
+        old=self.risk.registry.active()["id"]
+
+        self.clock=first+5*m.H
+        self.assertIsNone(self.risk.due())
+        self.assertEqual(self.risk.upcoming(),dict(slot=opens,ready=False,staged=False,trainableAt=first+6*m.H))
+        served=await self.risk.predictions()
+        self.assertEqual(served["status"],"ready")
+        self.assertFalse(served["next"]["ready"])
+        self.assertNotIn("next",served["records"][0])
+
+        self.clock=first+6*m.H
+        self.assertEqual(self.risk.due(),opens)
+        self.risk.start()
+        await self.risk.task
+        self.assertEqual(self.risk.job["stage"],"Complete bundle staged for the next month")
+        self.assertIsNone(self.risk.due())
+        self.assertEqual(self.risk.upcoming(),dict(slot=opens,ready=True,staged=True,trainableAt=first+6*m.H))
+        self.assertEqual(self.risk.registry.active()["id"],old)
+        self.assertEqual((await self.risk.predictions())["records"],served["records"])
+
+        self.clock=opens+6000
+        issued=await self.risk.predictions()
+        self.assertEqual(issued["status"],"ready")
+        self.assertTrue(all(r["eligible"] and r["cutoff"]==first for r in issued["records"]))
+        self.assertEqual(self.risk.registry.active()["promotedAt"],self.clock)
+        self.assertFalse(self.risk.upcoming()["staged"])
+
+    async def test_tend_retrains_only_after_a_first_training(self):
+        async def once():
+            keeper=asyncio.create_task(self.risk.tend(pause=3600))
+            await asyncio.sleep(0)
+            keeper.cancel()
+            await asyncio.gather(keeper,return_exceptions=True)
+        with patch.object(self.risk,"start") as start:
+            await once()
+            start.assert_not_called()
+            self.risk.registry.activate(self.cp,T+9000)
+            await once()
+            start.assert_not_called()
+            self.clock=stamp("2024-11-05T00:00:00Z")
+            await once()
+            start.assert_called_once()
+
+    async def test_tend_issues_the_forecast_inside_its_window_only(self):
+        async def once():
+            keeper=asyncio.create_task(self.risk.tend(pause=3600))
+            for _ in range(50):
+                await asyncio.sleep(0)
+            keeper.cancel()
+            await asyncio.gather(keeper,return_exceptions=True)
+        self.risk.registry.activate(self.cp,T+9000)
+        cp=self.risk.registry.active()["id"]
+        self.clock=T+m.H
+        await once()
+        self.assertEqual(self.risk.registry.for_slot(T,cp),[])
+        self.clock=T+20*60000
+        await once()
+        issued=self.risk.registry.for_slot(T,cp)
+        self.assertEqual({r["classification"] for r in issued},{"prospective"})
+
+    async def test_past_year_yardstick(self):
+        self.clock=T+26*m.H+5000
+        year=await self.risk.year()
+        self.assertEqual((year["status"],len(year["values"]),year["last"]),("ready",365,T))
+        self.assertEqual(year["values"],sorted(year["values"]))
+        self.assertIn(round(m.target(self.rows,T)**.5,6),year["values"])
+        self.assertEqual((len(year["weeks"]),year["weeks"]),(359,sorted(year["weeks"])))
+        self.assertIn(round((sum(m.target(self.rows,T-i*m.D) for i in range(7))/7)**.5,6),year["weeks"])
+        self.assertIs(await self.risk.year(),year)
+        self.feed.missing=True
+        self.clock+=m.D
+        self.assertEqual((await self.risk.year())["status"],"unavailable")
+
+    async def test_past_year_weeks_skip_missing_days(self):
+        self.clock=T+26*m.H+5000
+        target=m.target
+        def gap(bars,t):
+            if t==T-100*m.D:
+                raise ValueError("Required hourly candles are missing or misaligned.")
+            return target(bars,t)
+        with patch.object(service.model,"target",gap):
+            year=await self.risk.year()
+        self.assertEqual((len(year["values"]),len(year["weeks"])),(364,352))
 
     async def test_api_same_origin_and_status(self):
         with patch.object(app.state,"risk",self.risk,create=True):

@@ -21,7 +21,10 @@ async def lifespan(app):
         app.state.market=PublicMarket(client)
         app.state.models=Models(app.state.market)
         app.state.risk=RiskService(app.state.market,RUNTIME/"risk-registry.sqlite3")
+        keeper=asyncio.create_task(app.state.risk.tend())
         yield
+        keeper.cancel()
+        await asyncio.gather(keeper,return_exceptions=True)
         risk_jobs=[task for task in (app.state.risk.task,app.state.risk.reconcile_task) if task]
         for task in risk_jobs:
             task.cancel()
@@ -135,6 +138,11 @@ async def risk_journal(request:Request,update:bool=False):
             risk.reconcile_task=asyncio.create_task(risk.reconcile())
         await asyncio.shield(risk.reconcile_task)
     return risk.registry.journal()
+
+
+@app.get("/api/risk/year")
+async def risk_year(request:Request):
+    return await request.app.state.risk.year()
 
 
 @app.get("/api/risk/research")

@@ -1,4 +1,4 @@
-"""Local checkpoint registry and forecast journal. All work is request-triggered."""
+"""Local checkpoint registry and forecast journal. Requests trigger all work except what tend() does while the server runs."""
 import asyncio
 import hashlib
 import json
@@ -28,6 +28,8 @@ class Registry:
                     id TEXT NOT NULL REFERENCES bundles(id));
                 CREATE TABLE IF NOT EXISTS activations(seq INTEGER PRIMARY KEY,id TEXT NOT NULL REFERENCES bundles(id),
                     at INTEGER NOT NULL, action TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS staged(one INTEGER PRIMARY KEY CHECK(one=1),
+                    id TEXT NOT NULL,payload TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS forecast(id TEXT PRIMARY KEY,model TEXT NOT NULL,slot INTEGER NOT NULL,
                     bundle TEXT NOT NULL REFERENCES bundles(id),generated INTEGER NOT NULL,eligible INTEGER NOT NULL,
                     maturity INTEGER NOT NULL,payload TEXT NOT NULL,UNIQUE(model,slot,bundle));
@@ -64,6 +66,27 @@ class Registry:
             db.execute("INSERT OR IGNORE INTO bundles VALUES(?,?)",(key,payload))
             self.set_active(db,key,when,"promotion")
         return key
+
+    def stage(self,cp,when):
+        """Keeps next month's model aside, so the active one goes on serving the current slot."""
+        model.validate(cp)
+        model.require(cp["createdAt"]<=when and cp["cutoff"]==model.cutoff(model.slot(when)+2*model.D),
+                      "Training finished outside the compatible checkpoint window.")
+        payload=encode(cp)
+        with closing(self.connect()) as db, db:
+            db.execute("INSERT OR REPLACE INTO staged VALUES(1,?,?)",(hashlib.sha256(payload.encode()).hexdigest(),payload))
+
+    def staged(self,cutoff):
+        """The waiting model for this cutoff, or None when there is none or its content is damaged."""
+        with closing(self.connect()) as db:
+            row=db.execute("SELECT id,payload FROM staged").fetchone()
+        try:
+            cp=self.read(row)
+        except ValueError:
+            return None
+        if cp is None or cp["cutoff"]!=cutoff:
+            return None
+        return {k:v for k,v in cp.items() if k!="id"}
 
     @staticmethod
     def set_active(db,key,when,action):
@@ -157,7 +180,16 @@ class Registry:
             metrics[k]=dict(n=len(pairs),first=pairs[0][0]["decision"],last=pairs[-1][0]["decision"],
                             loss=sum(loss(r) for r,b in pairs)/len(pairs),benchmarkLoss=sum(loss(b) for r,b in pairs)/len(pairs),
                             metric="Pinball loss" if q else "QLIKE")
-        return dict(records=records[-200:],total=len(records),metrics=metrics,
+        # One forecast is four model rows, so people see forecasts, each in exactly one group.
+        slots={}
+        for r in records:
+            slots.setdefault(r["decision"],[]).append(r)
+        forecasts=dict(scored=0,waiting=0,late=0,missing=0)
+        for rows in slots.values():
+            status=next((r["outcomeStatus"] for r in rows if r["eligible"]),None)
+            forecasts["late" if status is None else "waiting" if status=="pending"
+                      else "missing" if status in ("missing","invalid") else "scored"]+=1
+        return dict(records=records[-200:],total=len(records),metrics=metrics,forecasts=forecasts,
                     excluded=sum(not r["eligible"] for r in records),
                     missing=sum(r["outcomeStatus"] in ("missing","invalid") for r in records),
                     pending=sum(r["outcomeStatus"]=="pending" for r in records),
@@ -171,6 +203,7 @@ class RiskService:
         self.clock=clock
         self.task=None
         self.reconcile_task=None
+        self.past=None
         self.job={"status":"idle","stage":"Awaiting manual refresh."}
 
     def status(self):
@@ -179,12 +212,57 @@ class RiskService:
             current=self.registry.summary(cp)
             if current:
                 current["eligible"]=self.registry.eligible(cp,self.current(),self.clock())
-            return {**self.job,"active":current}
+            return {**self.job,"active":current,"next":self.upcoming()}
         except (ValueError,KeyError,TypeError):
             return {**self.job,"active":None,"activeError":"The active checkpoint failed its integrity check."}
 
     def current(self):
         return model.slot(self.clock())
+
+    def usable(self):
+        try:
+            return self.registry.active()
+        except (ValueError,KeyError,TypeError):
+            return None
+
+    def upcoming(self):
+        """The next slot, whether a model is ready for it, and when that month's data allows training."""
+        t=self.current()+2*model.D
+        cutoff=model.cutoff(t)
+        staged=self.registry.staged(cutoff) is not None
+        active=self.registry.eligible(self.usable(),t,t+5000)
+        return dict(slot=t,ready=active or staged,staged=staged and not active,trainableAt=cutoff+6*H)
+
+    def due(self):
+        """The slot that lacks a model now: the current one, else the next once its month's data is complete."""
+        t,clock=self.current(),self.clock()
+        if not self.registry.eligible(self.usable(),t,clock):
+            return t
+        after=self.upcoming()
+        return None if after["ready"] or clock<after["trainableAt"] else after["slot"]
+
+    def promote(self):
+        """Puts the waiting model to work once its first slot has opened."""
+        t,clock=self.current(),self.clock()
+        cp=self.registry.staged(model.cutoff(t))
+        if cp and not self.registry.eligible(self.usable(),t,clock):
+            self.registry.activate(cp,clock)
+
+    async def tend(self,pause=600):
+        """Retrains for each new month and issues each forecast inside its scoring window, so no page has to be open.
+        The first training stays the user's choice."""
+        while True:
+            try:
+                self.promote()
+                if self.usable() is not None:
+                    if self.due() is not None:
+                        self.start()
+                    t=self.current()
+                    if t+5000<=self.clock()<t+H:
+                        await self.predictions()
+            except (ValueError,KeyError,TypeError,ArithmeticError,OSError,sqlite3.Error):
+                pass
+            await asyncio.sleep(pause)
 
     async def bars(self,start,end,progress=False):
         output, receipts={},[]
@@ -218,23 +296,24 @@ class RiskService:
 
     async def refresh(self):
         try:
-            started=self.clock()
-            t=model.slot(started)
-            c=model.cutoff(t)
-            try:
-                active=self.registry.active()
-            except (ValueError,KeyError,TypeError):
-                active=None
-            if self.registry.eligible(active,t,started):
+            self.promote()
+            t=self.due()
+            if t is None:
                 self.job=dict(status="ready",stage="Compatible checkpoint already active",progress=1)
                 return
+            c=model.cutoff(t)
             self.job["stage"]="Retrieving completed hourly candles"
             bars,receipt=await self.bars(model.window(c)-721*H,c,True)
             self.job.update(stage="Fitting and validating all four methods",progress=.88)
             candidate=await asyncio.to_thread(model.fit,bars,c,self.clock(),self.clock)
             candidate["marketReceipt"]=receipt
-            self.registry.activate(candidate,self.clock())
-            self.job=dict(status="ready",stage="Complete bundle passed technical validation",progress=1)
+            if c==model.cutoff(self.current()):
+                self.registry.activate(candidate,self.clock())
+                stage="Complete bundle passed technical validation"
+            else:
+                self.registry.stage(candidate,self.clock())
+                stage="Complete bundle staged for the next month"
+            self.job=dict(status="ready",stage=stage,progress=1)
         except (ValueError, KeyError, TypeError, ArithmeticError, OSError, sqlite3.Error, RuntimeError) as exc:
             reason=str(exc) if isinstance(exc,ValueError) else "Checkpoint refresh failed technical validation or storage."
             self.job=dict(status="unavailable",stage=reason,progress=0)
@@ -243,16 +322,19 @@ class RiskService:
         t=self.current()
         base=dict(decision=t,targetStart=t+H,targetEnd=t+25*H,maturity=t+26*H+5000)
         missed=self.clock()>=t+H
+        extra=dict(training=self.task is not None and not self.task.done())
         try:
+            self.promote()
+            extra["next"]=self.upcoming()
             cp=self.registry.active()
             if not self.registry.eligible(cp,t,self.clock()):
                 reason="No compatible checkpoint. Refresh Product Models."
                 if missed:
                     reason+=" The prospective window for this slot has closed."
-                return {**base,"status":"unavailable","reason":reason,"records":[]}
+                return {**base,**extra,"status":"unavailable","reason":reason,"records":[]}
             saved=self.registry.for_slot(t,cp["id"])
             if saved:
-                return {**base,"status":"ready","records":saved}
+                return {**base,**extra,"status":"ready","records":saved}
             bars,received=await self.bars(t-721*H,t)
             x=model.features(bars,t)
             estimates=model.forecast(cp,x)
@@ -271,10 +353,34 @@ class RiskService:
                           dataDigest=digest,rows=cp["rows"],cutoff=cp["cutoff"],completedAt=cp["completedAt"],
                           nominalReady=cp["nominalReady"],version=cp["version"]) for k,value in estimates.items()]
             self.registry.append(records)
-            return {**base,"status":"ready","records":self.registry.for_slot(t,cp["id"])}
+            return {**base,**extra,"status":"ready","records":self.registry.for_slot(t,cp["id"])}
         except (ValueError,KeyError,TypeError,ArithmeticError,sqlite3.Error,OSError):
-            return {**base,"status":"unavailable","records":[],
+            return {**base,**extra,"status":"unavailable","records":[],
                     "reason":"Completed hourly history, receipt evidence or a valid checkpoint is unavailable."}
+
+    async def year(self):
+        """Realized volatility of each complete forecast-style day in the past year, and of every 7 days in a row as a daily average, both sorted.
+        A day is compared with days and a 7-day average with 7-day averages, because averages spread less."""
+        last=(self.clock()-26*H-5000)//model.D*model.D
+        if self.past is None or self.past["last"]!=last:
+            first=last-364*model.D
+            try:
+                bars,_=await self.bars(first+H,last+26*H)
+            except (ValueError,KeyError,TypeError):
+                return dict(status="unavailable",values=[],weeks=[])
+            days=[]
+            for t in range(first,last+1,model.D):
+                try:
+                    days.append(model.target(bars,t))
+                except ValueError:
+                    days.append(None)
+            known=[v for v in days if v is not None]
+            if len(known)<300:
+                return dict(status="unavailable",values=[],weeks=[])
+            spans=[days[i:i+7] for i in range(len(days)-6)]
+            daily=lambda variances:sorted(round(math.sqrt(v),6) for v in variances)
+            self.past=dict(status="ready",last=last,values=daily(known),weeks=daily(sum(s)/7 for s in spans if None not in s))
+        return self.past
 
     async def reconcile(self):
         for t in self.registry.unresolved(self.clock()):
