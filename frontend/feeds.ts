@@ -1,23 +1,28 @@
 import {useEffect,useState,useCallback} from 'react';
 import type {Bar} from './chart';
-export function useFeed<T>(path:string,interval:number){
-  const [result,set]=useState<{key:string;value:T|null;error:boolean;loading:boolean}>({key:path,value:null,error:false,loading:true});
+/* A null path means the data is not needed now, so nothing is requested. */
+export function useFeed<T>(path:string|null,interval:number){
+  const [result,set]=useState<{key:string|null;value:T|null;error:boolean;loading:boolean;at?:number;checkedAt?:number}>({key:path,value:null,error:false,loading:true});
   const [revision,bump]=useState(0);
   const refresh=useCallback(()=>bump(n=>n+1),[]);
   useEffect(()=>{
+    if(path===null)return;
+    const url:string=path;
     let active=true,timer:number,request:AbortController|undefined;
     async function poll(){
       request=new AbortController();const limit=window.setTimeout(()=>request?.abort(),22000);
+      let failed=false;
       try{
-        const res=await fetch(path,{signal:request.signal});if(!res.ok)throw Error('API unavailable');
-        const value=await res.json() as T;if(active)set({key:path,value,error:false,loading:false});
+        const res=await fetch(url,{signal:request.signal});if(!res.ok)throw Error('API unavailable');
+        const value=await res.json() as T;if(active)set({key:path,value,error:false,loading:false,at:Date.now(),checkedAt:Date.now()});
       }catch{
-        if(active)set(previous=>({key:path,value:previous.key===path?previous.value:null,error:true,loading:false}));
-      }finally{clearTimeout(limit);if(active)timer=window.setTimeout(poll,interval);}
+        failed=true;
+        if(active)set(previous=>({key:path,value:previous.key===path?previous.value:null,error:true,loading:false,at:previous.key===path?previous.at:undefined,checkedAt:Date.now()}));
+      }finally{clearTimeout(limit);if(active)timer=window.setTimeout(poll,failed?Math.min(interval,5000):interval);}
     }
     poll();return()=>{active=false;clearTimeout(timer);request?.abort()};
   },[path,interval,revision]);
-  return {...result,value:result.key===path?result.value:null,loading:result.loading||result.key!==path,refresh};
+  return {...result,value:result.key===path?result.value:null,loading:path!==null&&(result.loading||result.key!==path),refresh};
 }
 type Stream={price?:number;time?:number;bar?:Bar;interval?:string;barTime?:number;receivedAt?:number};
 export function useStream(tf:string,enabled:boolean){

@@ -6,14 +6,14 @@
   <p>BTC/USDT Intelligence Workspace</p>
 </div>
 
-Quantara is a local BTC/USDT intelligence workspace. The overview shows public spot quotes and interactive candles. The other tabs cover model predictions, market context, position stress sizing, a manual virtual portfolio and historical performance.
+Quantara is a local BTC/USDT risk intelligence workspace. The overview shows public spot quotes, interactive candles and experimental 24-hour risk forecasts. Other tabs cover market context, risk interpretation, a manual virtual portfolio and model performance.
 
 ## Start on Windows
 
 Prerequisites are Python 3.12 and Node.js 24. In PowerShell:
 
 ```powershell
-Set-Location '<path-to-your-clone>'
+Set-Location 'D:\AOL AI\quantara'
 npm ci
 python -m pip install --target .vendor -r requirements.txt
 .\start.ps1
@@ -23,27 +23,30 @@ Open http://127.0.0.1:8765. For this checkout dependencies and the frontend buil
 
 ## Market data
 
-The server requests Binance spot 24-hour ticker and klines, plus USD-M funding and open interest endpoints. The browser can subscribe to public aggregate trade and candle streams. A live badge requires a recent validated trade event. REST responses carry exchange timestamp and local retrieval time. SQLite holds bounded-lookback public responses in `runtime`. Snapshot fallbacks retain their original age. Offline simulation orders are disabled when a fresh price is unavailable.
+The server requests Binance spot 24-hour ticker and candles. Gate supplies public settled funding rates and hourly Open Interest for its BTC/USDT perpetual contract. Open Interest uses Gate contract counts. Market Intelligence draws spot price and open interest in two panes over the same period, and keeps the spot pane when the open-interest feed is unavailable. The browser can subscribe to Binance's public aggregate trade and candle streams. A live badge requires a recent validated trade event. REST responses carry exchange timestamp and local retrieval time. SQLite holds bounded-lookback public responses in `runtime`. Snapshot fallbacks retain their original age. Offline simulation orders are disabled when a fresh price is unavailable.
 
-Official references are [Binance spot REST market data](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market), [spot market streams](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams), and [USD-M market data](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data).
+Official references are [Binance spot REST market data](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market), [Binance spot market streams](https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams), and [Gate Futures market data](https://www.gate.com/docs/developers/apiv4/en/futures/).
 
 ## Models
 
-Open AI Prediction and click **Refresh product models**. The bounded refresh requests approximately three years plus warm-up of hourly candles from public Binance spot. The server fits in a background thread and saves numeric JSON in the local runtime. Cached historical requests make repeat refreshes faster. The product records cutoff, model version, source, first and last training signal, mature row count, dataset digest, scaler and coefficients. The current grid slot uses its eligible monthly cutoff and a checkpoint at most 35 days old at that decision.
+In **Model Performance → Advanced: forecast model**, click **Retrain model** and confirm to build a bundle of HAR-OLS, RV7 persistence, HAR-QR90 and B1. The refresh uses a rolling three-year training window, at least 800 mature labels, and 721 hourly candles of warm-up. The first training is manual. After that, while the server runs, Quantara retrains by itself once a new month's data is complete (the 1st at 13:00 WIB), keeps the new bundle aside, and activates it when its first forecast slot opens. The button is disabled while there is nothing to retrain. The progress indicator reports downloading, fitting and technical validation. Complete historical cache blocks can be reused. While the server runs it also issues each forecast between 07:00 and 08:00 WIB, so no page has to be open for a forecast to count toward the track record.
 
-The three product adapters fit Ridge (alpha equals 0.1 times the number of rows), Logistic (L2, C=1) and HAR (ordinary least squares). They use intercepts and training-only scaling. Ridge and Logistic use 7-, 28-, and 90-day log momentum and the 7/30 daily return volatility ratio. HAR uses completed hourly close-to-close realized variance at 1, 7 and 30 days. Reference outcomes start one day after the signal and end eight days after it. The containing terminal candle must have finalized before training uses the label. The eight-day grid applies to forecasts. The 28-day momentum rule is a non-ML benchmark. Each score is experimental. Archived research performance and product checkpoints correspond to separate runs.
+Quantara records bundle history in the local `runtime/risk-registry.sqlite3` database. A single transaction saves a complete bundle and updates the active pointer. The model table shows data cutoff, training completion, activation and current eligibility. Use **Use this model** on an eligible previous record to switch the active pointer. A record from a previous cutoff stays visible and is ineligible for current inference. The original `runtime/product-checkpoints.json` supplies the separate legacy inference section. Its Ridge, Logistic and seven-day HAR checkpoints keep their original meaning. Open Interest model inference remains unavailable.
 
-To integrate a model, register its target, horizon, features, lookback and version in `backend/models.py`, add its causal feature transform and validate its numeric checkpoint. A new cadence or data contract requires its own timestamp and compatibility checks. Extend the public API enumeration and selector when the adapter is ready. Runtime loading uses numeric JSON. Open Interest has a reserved unavailable entry.
+The V2 methods follow the H08 and Q01 equations. Version `rv24-spot-product-2` uses a spot completeness cohort. It has no H07 HMM eligibility dependency or historical research source mask. Training parameters and performance therefore belong to the product. The 48-hour research grid anchors at 2020-01-01 UTC. Decision eligibility starts at T+5 seconds, target open references run from T+1 to T+25 hours, and labels mature at T+26 hours plus five seconds.
+
+**Risk Forecast** shows the four methods. If the app generates a score after target start it is retrospective. **Model Performance** separates archived 24-hour research metrics from product journal results. **Score finished forecasts** fetches open references for previously generated records. Outcome values are stored separately. The local clock supplies timestamps. A model's technical validation covers numerical and temporal eligibility. Historical evidence for economic value remains inconclusive.
 
 ## Storage and testing
 
-Portfolio state and preferences stay in browser local storage. The simulator tracks fees and weighted-average cost basis, and uses a public quote as the simulation reference. The stress calculator uses the hourly sample standard deviation, a floor, a multiplier, modeled costs and an exposure cap. The modeled risk budget estimates loss in that scenario.
+Portfolio state and preferences stay in browser local storage. The manual simulator tracks fees and weighted-average cost basis, and uses a public quote as the simulation reference. **Risk Forecast → How to read these numbers** explains volatility forecasts and quantiles. Times are shown in WIB. See [the V2 implementation report](QUANTARA_V2_IMPLEMENTATION_REPORT.md) for the verification scope.
 
 ```powershell
 npm run check
 npm test
 $env:PYTHONPATH = "$PWD/.vendor"
 python -B -m unittest discover -s tests
+python -B tests/browser_fixture.py
 ```
 
 The server exposes only the product API and the built frontend. Application runtime files and training data are outside the static root.

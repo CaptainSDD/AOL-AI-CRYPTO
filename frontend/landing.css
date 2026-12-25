@@ -1745,3 +1745,13 @@ html {
     min-height: 44px;
   }
 }
+
+/* The shared chart reads its colours from these tokens. */
+.lp-inst-chart {
+  --panel: #0d1624;
+  --line: #26364a;
+  --muted: #9fb3c9;
+  --chart-grid: #192638;
+  --chart-crosshair: #768ca4;
+  --chart-crosshair-label: #465970;
+}

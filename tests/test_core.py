@@ -89,3 +89,37 @@ class QuantaraTest(unittest.TestCase):
     def test_bad_candle_rejected(self):
         with self.assertRaises(ValueError):
             market.candles([[1577836800000,"100","80","90","100","1",1577840399999,"0",1,".5"]],"1h")
+
+    def test_gate_derivatives_source_and_independent_outage(self):
+        async def verify(directory):
+            t=market.now()//1000
+            def transport(request):
+                self.assertEqual(request.url.host,"api.gateio.ws")
+                self.assertEqual(request.url.params["contract"],"BTC_USDT")
+                if request.url.path.endswith("/funding_rate"):
+                    return httpx.Response(200,json=[{"t":t,"r":"-0.0001"},{"t":t-28800,"r":"0.0002"}])
+                self.assertEqual(request.url.params["interval"],"1h")
+                return httpx.Response(503)
+            async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as client:
+                with patch.object(market,"RUNTIME",Path(directory)):
+                    feed=market.PublicMarket(client)
+                    try:
+                        result=await feed.derivatives()
+                    finally:
+                        feed.db.close()
+            self.assertEqual((result["source"],result["contract"]),("Gate","BTC_USDT"))
+            self.assertEqual(result["funding"]["sourceTime"],t*1000)
+            self.assertEqual([row["value"] for row in result["funding"]["data"]],[.0002,-.0001])
+            self.assertEqual(result["interest"]["status"],"unavailable")
+            self.assertIsNone(result["interest"]["data"])
+        with tempfile.TemporaryDirectory() as directory:
+            asyncio.run(verify(directory))
+
+    def test_gate_oi_contract_units_and_timestamp_validation(self):
+        t=market.now()//1000
+        row={"time":t,"open_interest":610576296,"open_interest_usd":3704152686}
+        self.assertEqual(market.gate_history([row],"time","open_interest",market.positive),
+                         [{"t":t*1000,"value":610576296}])
+        for invalid in ([row,row],[dict(row,time=t*1000)],[dict(row,contract="ETH_USDT")]):
+            with self.assertRaises(ValueError):
+                market.gate_history(invalid,"time","open_interest",market.positive)

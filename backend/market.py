@@ -11,7 +11,8 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / "runtime"
 SPOT = "https://data-api.binance.vision"
-FUTURES = "https://fapi.binance.com"
+GATE = "https://api.gateio.ws"
+GATE_CONTRACT = "BTC_USDT"
 INTERVALS = {"15m":900_000, "1h":3_600_000, "4h":14_400_000, "1d":86_400_000}
 
 def now():
@@ -56,6 +57,20 @@ def ticker(raw):
                 high=positive(raw["highPrice"]),low=positive(raw["lowPrice"]),
                 volume=number(raw["quoteVolume"]),sourceTime=stamp(raw["closeTime"]))
 
+def gate_history(raw, timestamp, field, parse):
+    if not isinstance(raw,list) or not raw:
+        raise ValueError("Empty Gate history")
+    rows=[]
+    for row in raw:
+        seconds=row[timestamp]
+        if type(seconds) is not int or row.get("contract",GATE_CONTRACT)!=GATE_CONTRACT:
+            raise ValueError("Unexpected Gate timestamp or contract")
+        rows.append(dict(t=stamp(seconds*1000),value=parse(row[field])))
+    rows.sort(key=lambda row:row["t"])
+    if len({row["t"] for row in rows})!=len(rows):
+        raise ValueError("Duplicate Gate observation")
+    return rows
+
 class PublicMarket:
     def __init__(self, client):
         self.client=client
@@ -65,13 +80,18 @@ class PublicMarket:
         RUNTIME.mkdir(exist_ok=True)
         self.db=sqlite3.connect(RUNTIME/"market.sqlite3")
         self.db.execute("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, body TEXT NOT NULL, received INTEGER NOT NULL)")
-    async def get(self, origin, path, params, validate, ttl, stale, source_time=None):
+    async def get(self, origin, path, params, validate, ttl, stale, source_time=None, complete_history=False):
         key=json.dumps([origin,path,params],sort_keys=True)
         cached=self.memory.get(key)
         if cached is None:
             row=self.db.execute("SELECT body,received FROM cache WHERE key=?", (key,)).fetchone()
             if row:
                 cached=(json.loads(row[0]),row[1])
+        if cached and complete_history:
+            rows,receipt=cached
+            start=params["startTime"]
+            if len(rows)==1000 and all(row["t"]==start+i*3600000 for i,row in enumerate(rows)) and rows[-1]["end"]+5000<=receipt:
+                return self.package(cached,"cached",stale,source_time)
         if cached and now()-cached[1]<ttl:
             return self.package(cached,"cached",stale,source_time)
         if key not in self.pending:
@@ -108,25 +128,21 @@ class PublicMarket:
             return self.package(cached,"stale",stale,source_time)
         return dict(data=None,status="unavailable",receivedAt=None,sourceTime=None)
     async def bars(self,interval,limit=240,**bounds):
+        start=bounds.get("startTime")
+        end=bounds.get("endTime")
+        complete_history=(interval=="1h" and limit==1000 and start is not None and end is not None
+                          and end-start+1==1000*3600000 and end+5001<=now())
         return await self.get(SPOT,"/api/v3/klines",dict(symbol="BTCUSDT",interval=interval,limit=limit,**bounds),
            lambda rows:candles(rows,interval),20_000 if not bounds else 604_800_000,2*INTERVALS[interval],
-           lambda rows:rows[-1]["t"])
+            lambda rows:rows[-1]["t"],complete_history)
     async def quote(self):
         return await self.get(SPOT,"/api/v3/ticker/24hr",{"symbol":"BTCUSDT"},ticker,4000,60_000,lambda row:row["sourceTime"])
     async def derivatives(self):
-        def history(raw, field, timestamp):
-            parse=positive if field=="sumOpenInterest" else number
-            rows=sorted([dict(t=stamp(r[timestamp]),value=parse(r[field])) for r in raw if r["symbol"]=="BTCUSDT"],key=lambda r:r["t"])
-            if not rows or len({r["t"] for r in rows})!=len(rows):
-                raise ValueError("Invalid metric history")
-            return rows
-        symbol={"symbol":"BTCUSDT"}
-        def current_interest(raw):
-            if raw["symbol"]!="BTCUSDT":
-                raise ValueError("Unexpected contract")
-            return dict(t=stamp(raw["time"]),value=positive(raw["openInterest"]))
-        funding,interest,current=await asyncio.gather(
-            self.get(FUTURES,"/fapi/v1/fundingRate",{**symbol,"limit":36},lambda r:history(r,"fundingRate","fundingTime"),120_000,43_200_000,lambda r:r[-1]["t"]),
-            self.get(FUTURES,"/futures/data/openInterestHist",{**symbol,"period":"1h","limit":120},lambda r:history(r,"sumOpenInterest","timestamp"),120_000,7_200_000,lambda r:r[-1]["t"]),
-            self.get(FUTURES,"/fapi/v1/openInterest",symbol,current_interest,45_000,300_000,lambda r:r["t"]))
-        return dict(funding=funding,interest=interest,current=current)
+        contract={"contract":GATE_CONTRACT}
+        funding,interest=await asyncio.gather(
+            self.get(GATE,"/api/v4/futures/usdt/funding_rate",{**contract,"limit":36},
+                     lambda rows:gate_history(rows,"t","r",number),120_000,43_200_000,lambda rows:rows[-1]["t"]),
+            self.get(GATE,"/api/v4/futures/usdt/contract_stats",{**contract,"interval":"1h","limit":120},
+                     lambda rows:gate_history(rows,"time","open_interest",positive),120_000,7_200_000,lambda rows:rows[-1]["t"]))
+        return dict(source="Gate",contract=GATE_CONTRACT,funding=funding,interest=interest)
+

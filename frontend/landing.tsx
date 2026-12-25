@@ -369,9 +369,6 @@ export function LandingPage() {
     tabRefs.current[next]?.focus();
   }
 
-  const chartSurface = '#0d1624';
-  const chartGrid = '#192638';
-  const chartText = '#9fb3c9';
   const priceText = price != null ? fmt(price) + ' USDT' : quote.loading ? 'Loading...' : 'Unavailable';
 
   return (
@@ -590,9 +587,8 @@ export function LandingPage() {
                       ema={ema}
                       volume={true}
                       height={310}
-                      surface={chartSurface}
-                      gridColor={chartGrid}
-                      textColor={chartText}
+                      theme="landing"
+                      label={'BTC/USDT ' + tf + ' candles'}
                     />
                   ) : (
                     <div className="lp-state" role="status">

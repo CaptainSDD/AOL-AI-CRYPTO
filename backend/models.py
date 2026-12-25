@@ -198,9 +198,12 @@ class Models:
             output=adapter.predict(x,cp) if cp else {"signal":"BUY" if x[0]>0 else "WAIT","value":float(x[0]),"terms":None}
             result={**output,"features":x.tolist(),"intercept":cp["intercept"] if cp else None,
                     "trainingRows":cp["rows"] if cp else None,"cutoff":cp["cutoff"] if cp else None,
+                    "classification":"retrospective" if cp and (not isinstance(cp.get("trainedAt"),int)
+                        or max(now(),cp["trainedAt"])>=signal+D) else "experimental",
                     "predictedAt":now()}
             self.predictions={key:value for key,value in self.predictions.items() if key[1]==signal and key[0]!=model}
             self.predictions[cache_key]=result
             return {**base,**result}
         except (ValueError,KeyError,TypeError,OSError):
             return {**base,"reason":"Compatible completed candles or numeric model parameters are unavailable."}
+

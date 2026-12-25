@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import math
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -9,15 +10,25 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from .market import PublicMarket, now, INTERVALS
+from .market import PublicMarket, now, INTERVALS, RUNTIME
 from .models import Models, MODELS
+from .risk_service import RiskService
+from .research_metrics import RESEARCH_METRICS
 
 @asynccontextmanager
 async def lifespan(app):
     async with httpx.AsyncClient(timeout=httpx.Timeout(7,connect=5),limits=httpx.Limits(max_connections=8)) as client:
         app.state.market=PublicMarket(client)
         app.state.models=Models(app.state.market)
+        app.state.risk=RiskService(app.state.market,RUNTIME/"risk-registry.sqlite3")
+        keeper=asyncio.create_task(app.state.risk.tend())
         yield
+        keeper.cancel()
+        await asyncio.gather(keeper,return_exceptions=True)
+        risk_jobs=[task for task in (app.state.risk.task,app.state.risk.reconcile_task) if task]
+        for task in risk_jobs:
+            task.cancel()
+        await asyncio.gather(*risk_jobs,return_exceptions=True)
         models=app.state.models
         if models.task and not models.task.done():
             models.task.cancel()
@@ -29,7 +40,8 @@ async def lifespan(app):
         app.state.market.db.close()
 
 app=FastAPI(title="Quantara",lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
-app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver"])
+extra_hosts=[h.strip() for h in os.environ.get("QUANTARA_ALLOWED_HOSTS","").split(",") if h.strip()]
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=["localhost","127.0.0.1","testserver",*extra_hosts])
 
 @app.middleware("http")
 async def no_stale_html(request:Request,call_next):
@@ -82,20 +94,69 @@ async def conditions(request:Request):
 async def prediction(request:Request,model:Literal["ridge","logistic","har","trend","oi"]="ridge"):
     return await request.app.state.models.prediction(model)
 
+def require_action(request,action):
+    origin=request.headers.get("origin")
+    host=request.headers.get("host")
+    if (request.headers.get("x-quantara-action")!=action or
+        request.headers.get("sec-fetch-site") in ("cross-site","same-site") or
+        (origin is not None and origin!=f"{request.url.scheme}://{host}")):
+        raise HTTPException(403,"Use the same-origin local model workspace.")
+
+
 @app.post("/api/models/refresh")
 async def refresh(request:Request):
-    if request.headers.get("x-quantara-action")!="refresh":
-        raise HTTPException(403,"Use the local model workspace to refresh checkpoints.")
-    models=request.app.state.models
-    if not models.task or models.task.done():
-        models.status="loading"
-        models.task=asyncio.create_task(models.refresh())
-    return {"status":models.status}
+    require_action(request,"refresh")
+    return request.app.state.risk.start()
 
 @app.get("/api/models/status")
 async def model_status(request:Request):
-    return {"status":request.app.state.models.status}
+    return request.app.state.risk.status()
+
+
+@app.get("/api/models/history")
+async def model_history(request:Request):
+    risk=request.app.state.risk
+    return {"checkpoints":risk.registry.history(risk.current(),risk.clock())}
+
+
+@app.post("/api/models/rollback/{checkpoint}")
+async def rollback(request:Request,checkpoint:str):
+    require_action(request,"rollback")
+    risk=request.app.state.risk
+    if risk.task and not risk.task.done():
+        raise HTTPException(409,"Wait for the current refresh to finish.")
+    try:
+        risk.registry.rollback(checkpoint,risk.current(),risk.clock())
+    except (ValueError,KeyError,TypeError):
+        raise HTTPException(409,"Checkpoint unavailable for this slot or generation window.")
+    return risk.status()
+
+
+@app.get("/api/risk/forecasts")
+async def risk_forecasts(request:Request):
+    return await request.app.state.risk.predictions()
+
+
+@app.get("/api/risk/journal")
+async def risk_journal(request:Request,update:bool=False):
+    risk=request.app.state.risk
+    if update:
+        if not risk.reconcile_task or risk.reconcile_task.done():
+            risk.reconcile_task=asyncio.create_task(risk.reconcile())
+        await asyncio.shield(risk.reconcile_task)
+    return risk.registry.journal()
+
+
+@app.get("/api/risk/year")
+async def risk_year(request:Request):
+    return await request.app.state.risk.year()
+
+
+@app.get("/api/risk/research")
+async def risk_research():
+    return RESEARCH_METRICS
 
 dist=Path(__file__).resolve().parents[1]/"dist"
 if (dist/"index.html").is_file():
     app.mount("/",StaticFiles(directory=dist,html=True),name="frontend")
+
